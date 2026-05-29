@@ -6,7 +6,9 @@ import type {
   ClusterResult,
 } from "@/types";
 
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY! });
+function getOpenAI() {
+  return new OpenAI({ apiKey: process.env.OPENAI_API_KEY! });
+}
 
 const ENTITY_EXTRACTION_SYSTEM = `You are an SEO entity extraction specialist for Traditional Chinese content about mobile and telecom plans.
 
@@ -28,7 +30,7 @@ export async function extractEntitiesBatch(
     .map((a) => `--- Article ${a.index} ---\n${a.content}`)
     .join("\n\n");
 
-  const response = await openai.chat.completions.create({
+  const response = await getOpenAI().chat.completions.create({
     model: "gpt-4o-mini",
     temperature: 0,
     response_format: { type: "json_object" },
@@ -65,7 +67,7 @@ export async function clusterEntities(
     .map((e) => `${e.name} (${e.type}, total: ${e.count})`)
     .join("\n");
 
-  const response = await openai.chat.completions.create({
+  const response = await getOpenAI().chat.completions.create({
     model: "gpt-4o-mini",
     temperature: 0,
     response_format: { type: "json_object" },

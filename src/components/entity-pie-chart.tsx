@@ -60,7 +60,7 @@ export function EntityPieChart({ entities }: Props) {
               cy="50%"
               outerRadius={100}
               label={({ name, percent }) =>
-                `${name} ${(percent * 100).toFixed(0)}%`
+                `${name} ${((percent ?? 0) * 100).toFixed(0)}%`
               }
             >
               {data.map((_, i) => (

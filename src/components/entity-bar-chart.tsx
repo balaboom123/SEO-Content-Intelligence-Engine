@@ -35,10 +35,10 @@ export function EntityBarChart({ serpResults }: Props) {
             <XAxis type="number" />
             <YAxis type="category" dataKey="name" width={40} />
             <Tooltip
-              formatter={(value: number) => [`${value} 個 Entity`, "數量"]}
-              labelFormatter={(label: string) => {
-                const item = data.find((d) => d.name === label);
-                return item?.title ?? label;
+              formatter={(value) => [`${value} 個 Entity`, "數量"]}
+              labelFormatter={(label) => {
+                const item = data.find((d) => d.name === String(label));
+                return item?.title ?? String(label);
               }}
             />
             <Bar dataKey="entities" fill="#3b82f6" radius={[0, 4, 4, 0]} />
