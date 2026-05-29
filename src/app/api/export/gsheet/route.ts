@@ -66,7 +66,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ spreadsheet_url: spreadsheetUrl });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Export failed";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("Export failed:", error instanceof Error ? error.message : error);
+    return NextResponse.json({ error: "Export failed. Please try again." }, { status: 500 });
   }
 }

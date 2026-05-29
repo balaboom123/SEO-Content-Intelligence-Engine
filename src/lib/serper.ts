@@ -16,7 +16,8 @@ export async function searchGoogle(keyword: string): Promise<SerperResponse> {
   });
 
   if (!response.ok) {
-    throw new Error(`Serper API error: ${response.status} ${response.statusText}`);
+    console.error(`Serper API error: ${response.status} ${response.statusText}`);
+    throw new Error("Search API request failed");
   }
 
   return response.json();

@@ -18,11 +18,19 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  if (!process.env.SERPER_API_KEY || !process.env.OPENAI_API_KEY) {
+    console.error("Missing required API keys: SERPER_API_KEY or OPENAI_API_KEY");
+    return NextResponse.json({ error: "Server configuration error" }, { status: 500 });
+  }
+
   const body = (await request.json()) as AnalyzeRequest;
   const keyword = body.keyword?.trim();
 
-  if (!keyword) {
-    return NextResponse.json({ error: "Keyword is required" }, { status: 400 });
+  if (!keyword || keyword.length > 200) {
+    return NextResponse.json(
+      { error: keyword ? "Keyword too long (max 200 characters)" : "Keyword is required" },
+      { status: 400 }
+    );
   }
 
   const { data: search, error: searchError } = await supabase
@@ -148,7 +156,7 @@ export async function POST(request: NextRequest) {
       .update({ status: "failed" })
       .eq("id", search.id);
 
-    const message = error instanceof Error ? error.message : "Analysis failed";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("Analysis failed:", error instanceof Error ? error.message : error);
+    return NextResponse.json({ error: "Analysis failed. Please try again." }, { status: 500 });
   }
 }

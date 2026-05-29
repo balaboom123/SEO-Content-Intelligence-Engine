@@ -19,7 +19,8 @@ export async function GET() {
     .order("created_at", { ascending: false });
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("Failed to fetch searches:", error.message);
+    return NextResponse.json({ error: "Failed to fetch searches" }, { status: 500 });
   }
 
   return NextResponse.json({ searches });

@@ -51,7 +51,8 @@ export async function DELETE(
   const { error } = await supabase.from("searches").delete().eq("id", id);
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("Failed to delete search:", error.message);
+    return NextResponse.json({ error: "Failed to delete search" }, { status: 500 });
   }
 
   return NextResponse.json({ success: true });
