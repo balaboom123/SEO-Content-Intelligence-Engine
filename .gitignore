@@ -16,6 +16,10 @@ eggs/
 .eggs/
 lib/
 lib64/
+
+# Allow Next.js src/lib (overrides the lib/ rule above)
+!src/lib/
+!src/lib/**
 parts/
 sdist/
 var/
