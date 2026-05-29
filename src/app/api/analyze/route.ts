@@ -1,0 +1,154 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { searchGoogle } from "@/lib/serper";
+import { scrapePages } from "@/lib/scraper";
+import { extractEntitiesBatch, clusterEntities } from "@/lib/openai";
+import type { AnalyzeRequest, ExtractedEntity } from "@/types";
+
+export const maxDuration = 60;
+
+export async function POST(request: NextRequest) {
+  const supabase = await createServerSupabaseClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const body = (await request.json()) as AnalyzeRequest;
+  const keyword = body.keyword?.trim();
+
+  if (!keyword) {
+    return NextResponse.json({ error: "Keyword is required" }, { status: 400 });
+  }
+
+  const { data: search, error: searchError } = await supabase
+    .from("searches")
+    .insert({ user_id: user.id, keyword, status: "processing" })
+    .select()
+    .single();
+
+  if (searchError || !search) {
+    return NextResponse.json({ error: "Failed to create search" }, { status: 500 });
+  }
+
+  try {
+    const serperData = await searchGoogle(keyword);
+    const organicResults = serperData.organic?.slice(0, 10) ?? [];
+
+    const urls = organicResults.map((r) => r.link);
+    const scrapedContents = await scrapePages(urls);
+
+    const serpInserts = organicResults.map((r, i) => ({
+      search_id: search.id,
+      rank: r.position ?? i + 1,
+      title: r.title,
+      url: r.link,
+      snippet: r.snippet,
+      content: scrapedContents[i],
+    }));
+
+    const { data: serpResults, error: serpError } = await supabase
+      .from("serp_results")
+      .insert(serpInserts)
+      .select();
+
+    if (serpError || !serpResults) {
+      throw new Error("Failed to insert SERP results");
+    }
+
+    const allExtracted: { serpResultId: string; entities: ExtractedEntity[] }[] = [];
+    const articlesWithContent = serpResults
+      .map((r, i) => ({ serpResult: r, content: scrapedContents[i], index: i }))
+      .filter((a) => a.content !== null);
+
+    const batchSize = 3;
+    for (let i = 0; i < articlesWithContent.length; i += batchSize) {
+      const batch = articlesWithContent.slice(i, i + batchSize);
+      const batchInput = batch.map((a) => ({
+        index: a.index,
+        content: a.content!,
+      }));
+
+      const result = await extractEntitiesBatch(batchInput);
+
+      for (const articleResult of result.articles) {
+        const matchedArticle = batch.find((b) => b.index === articleResult.article_index);
+        if (matchedArticle) {
+          allExtracted.push({
+            serpResultId: matchedArticle.serpResult.id,
+            entities: articleResult.entities,
+          });
+        }
+      }
+    }
+
+    for (const extracted of allExtracted) {
+      if (extracted.entities.length === 0) continue;
+
+      const entityInserts = extracted.entities.map((e) => ({
+        serp_result_id: extracted.serpResultId,
+        name: e.name,
+        entity_type: e.type,
+        count: e.count,
+      }));
+
+      await supabase.from("entities").insert(entityInserts);
+
+      const totalCount = extracted.entities.reduce((sum, e) => sum + e.count, 0);
+      await supabase
+        .from("serp_results")
+        .update({ entity_count: totalCount })
+        .eq("id", extracted.serpResultId);
+    }
+
+    const flatEntities: ExtractedEntity[] = allExtracted.flatMap((e) => e.entities);
+    const clusterResults = await clusterEntities(keyword, flatEntities);
+
+    if (clusterResults.length > 0) {
+      const clusterInserts = clusterResults.map((c) => ({
+        search_id: search.id,
+        cluster_name: c.name,
+        description: c.description,
+        entities: c.entities.map((name) => {
+          const found = flatEntities.find((e) => e.name === name);
+          return {
+            name,
+            type: found?.type ?? "plan_feature",
+            total_count: found?.count ?? 1,
+          };
+        }),
+      }));
+
+      await supabase.from("entity_clusters").insert(clusterInserts);
+    }
+
+    await supabase
+      .from("searches")
+      .update({ status: "completed" })
+      .eq("id", search.id);
+
+    const { data: fullSearch } = await supabase
+      .from("searches")
+      .select(`
+        *,
+        serp_results (*, entities (*)),
+        entity_clusters (*)
+      `)
+      .eq("id", search.id)
+      .single();
+
+    return NextResponse.json({ search: fullSearch });
+  } catch (error) {
+    await supabase
+      .from("searches")
+      .update({ status: "failed" })
+      .eq("id", search.id);
+
+    const message = error instanceof Error ? error.message : "Analysis failed";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
