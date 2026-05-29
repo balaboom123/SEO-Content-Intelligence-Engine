@@ -1,13 +1,37 @@
 import OpenAI from "openai";
 import type {
+  EntityType,
   ExtractedEntity,
   ExtractionBatchResponse,
-  ClusteringResponse,
+  ExtractionResult,
   ClusterResult,
 } from "@/types";
 
 function getOpenAI() {
   return new OpenAI({ apiKey: process.env.OPENAI_API_KEY! });
+}
+
+const VALID_ENTITY_TYPES = new Set<EntityType>([
+  "telecom_brand", "price", "plan_feature",
+  "contract_term", "speed", "data_limit", "promotion",
+]);
+
+// LLM output is untrusted — validate shape before it flows into the DB.
+function sanitizeEntities(raw: unknown): ExtractedEntity[] {
+  if (!Array.isArray(raw)) return [];
+  const entities: ExtractedEntity[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const e = item as Record<string, unknown>;
+    if (typeof e.name !== "string" || !e.name.trim()) continue;
+    if (typeof e.type !== "string" || !VALID_ENTITY_TYPES.has(e.type as EntityType)) continue;
+    const count =
+      typeof e.count === "number" && Number.isFinite(e.count)
+        ? Math.max(1, Math.trunc(e.count))
+        : 1;
+    entities.push({ name: e.name.trim().slice(0, 200), type: e.type as EntityType, count });
+  }
+  return entities;
 }
 
 const ENTITY_EXTRACTION_SYSTEM = `You are an SEO entity extraction specialist for Traditional Chinese content about mobile and telecom plans.
@@ -44,13 +68,30 @@ export async function extractEntitiesBatch(
   });
 
   const text = response.choices[0].message.content ?? "{}";
-  const parsed = JSON.parse(text) as ExtractionBatchResponse;
-
-  if (!parsed.articles) {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
     return { articles: [] };
   }
 
-  return parsed;
+  const rawArticles = (parsed as { articles?: unknown }).articles;
+  if (!Array.isArray(rawArticles)) {
+    return { articles: [] };
+  }
+
+  const validatedArticles: ExtractionResult[] = [];
+  for (const item of rawArticles) {
+    if (!item || typeof item !== "object") continue;
+    const a = item as Record<string, unknown>;
+    if (typeof a.article_index !== "number" || !Number.isFinite(a.article_index)) continue;
+    validatedArticles.push({
+      article_index: a.article_index,
+      entities: sanitizeEntities(a.entities),
+    });
+  }
+
+  return { articles: validatedArticles };
 }
 
 const CLUSTERING_SYSTEM = `You are an SEO analyst. Group the provided entities into 3-6 meaningful topic clusters. Each cluster should represent a distinct SEO content angle or subtopic that a content writer could target. Return valid JSON only.`;
@@ -81,7 +122,30 @@ export async function clusterEntities(
   });
 
   const text = response.choices[0].message.content ?? "{}";
-  const parsed = JSON.parse(text) as ClusteringResponse;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return [];
+  }
 
-  return parsed.clusters ?? [];
+  const rawClusters = (parsed as { clusters?: unknown }).clusters;
+  if (!Array.isArray(rawClusters)) return [];
+
+  const clusters: ClusterResult[] = [];
+  for (const item of rawClusters) {
+    if (!item || typeof item !== "object") continue;
+    const c = item as Record<string, unknown>;
+    if (typeof c.name !== "string" || !c.name.trim()) continue;
+    const entityNames = Array.isArray(c.entities)
+      ? c.entities.filter((n): n is string => typeof n === "string")
+      : [];
+    clusters.push({
+      name: c.name.trim().slice(0, 200),
+      description: typeof c.description === "string" ? c.description.slice(0, 1000) : "",
+      entities: entityNames,
+    });
+  }
+
+  return clusters;
 }

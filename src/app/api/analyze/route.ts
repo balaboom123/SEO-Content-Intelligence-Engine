@@ -23,7 +23,29 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Server configuration error" }, { status: 500 });
   }
 
-  const body = (await request.json()) as AnalyzeRequest;
+  // Rate limit: this endpoint fans out to Serper + 10 scrapes + multiple LLM
+  // calls, so cap how many a single user can trigger per minute.
+  const RATE_LIMIT = 5;
+  const windowStart = new Date(Date.now() - 60_000).toISOString();
+  const { count: recentCount } = await supabase
+    .from("searches")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", user.id)
+    .gte("created_at", windowStart);
+
+  if ((recentCount ?? 0) >= RATE_LIMIT) {
+    return NextResponse.json(
+      { error: "Too many requests. Please wait a minute and try again." },
+      { status: 429 }
+    );
+  }
+
+  let body: AnalyzeRequest;
+  try {
+    body = (await request.json()) as AnalyzeRequest;
+  } catch {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+  }
   const keyword = body.keyword?.trim();
 
   if (!keyword || keyword.length > 200) {
