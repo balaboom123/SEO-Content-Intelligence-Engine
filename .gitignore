@@ -230,6 +230,7 @@ __marimo__/
 # Next.js
 .next/
 out/
+*.tsbuildinfo
 node_modules/
 .env.local
 .env.development.local
