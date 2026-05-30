@@ -23,20 +23,54 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Server configuration error" }, { status: 500 });
   }
 
-  // Rate limit: this endpoint fans out to Serper + 10 scrapes + multiple LLM
-  // calls, so cap how many a single user can trigger per minute.
-  const RATE_LIMIT = 5;
-  const windowStart = new Date(Date.now() - 60_000).toISOString();
-  const { count: recentCount } = await supabase
-    .from("searches")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", user.id)
-    .gte("created_at", windowStart);
+  // This endpoint fans out to Serper + 10 scrapes + multiple LLM calls, so it
+  // burns paid/free-tier API quota on every request. Three limits protect that:
+  //   1. per-user burst    — smooths spikes
+  //   2. per-user daily    — fair cap so one user can't hog the budget
+  //   3. global daily      — hard ceiling that protects the free tier overall
+  // Windows are rolling (last N ms) to avoid timezone-dependent reset bugs.
+  const BURST_LIMIT = 5; // per user, per minute
+  const PER_USER_DAILY_LIMIT = 10; // per user, per 24h
+  const GLOBAL_DAILY_LIMIT = 100; // all users combined, per 24h
+  const now = Date.now();
+  const minuteStart = new Date(now - 60_000).toISOString();
+  const dayStart = new Date(now - 86_400_000).toISOString();
 
-  if ((recentCount ?? 0) >= RATE_LIMIT) {
+  const [burst, userDaily, globalDaily] = await Promise.all([
+    supabase
+      .from("searches")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id)
+      .gte("created_at", minuteStart),
+    supabase
+      .from("searches")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id)
+      .gte("created_at", dayStart),
+    supabase
+      .from("searches")
+      .select("id", { count: "exact", head: true })
+      .gte("created_at", dayStart),
+  ]);
+
+  if ((burst.count ?? 0) >= BURST_LIMIT) {
     return NextResponse.json(
       { error: "Too many requests. Please wait a minute and try again." },
       { status: 429 }
+    );
+  }
+
+  if ((userDaily.count ?? 0) >= PER_USER_DAILY_LIMIT) {
+    return NextResponse.json(
+      { error: "Daily limit reached. You can run up to 10 analyses per day." },
+      { status: 429 }
+    );
+  }
+
+  if ((globalDaily.count ?? 0) >= GLOBAL_DAILY_LIMIT) {
+    return NextResponse.json(
+      { error: "The service is at capacity for today. Please try again tomorrow." },
+      { status: 503 }
     );
   }
 

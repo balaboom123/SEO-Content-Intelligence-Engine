@@ -55,7 +55,7 @@ export async function extractEntitiesBatch(
     .join("\n\n");
 
   const response = await getOpenAI().chat.completions.create({
-    model: "gpt-4o-mini",
+    model: "gpt-5.4-mini",
     temperature: 0,
     response_format: { type: "json_object" },
     messages: [
@@ -109,7 +109,7 @@ export async function clusterEntities(
     .join("\n");
 
   const response = await getOpenAI().chat.completions.create({
-    model: "gpt-4o-mini",
+    model: "gpt-5.4-mini",
     temperature: 0,
     response_format: { type: "json_object" },
     messages: [
