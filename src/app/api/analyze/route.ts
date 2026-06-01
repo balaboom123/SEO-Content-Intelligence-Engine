@@ -3,7 +3,8 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { searchGoogle } from "@/lib/serper";
 import { scrapePages } from "@/lib/scraper";
 import { extractEntitiesBatch, clusterEntities } from "@/lib/openai";
-import type { AnalyzeRequest, ExtractedEntity } from "@/types";
+import { AnalyzeRequestSchema } from "@/lib/validation";
+import type { ExtractedEntity } from "@/types";
 
 export const maxDuration = 60;
 
@@ -16,6 +17,13 @@ export async function POST(request: NextRequest) {
 
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (!user.email_confirmed_at) {
+    return NextResponse.json(
+      { error: "Please verify your email before using this feature." },
+      { status: 403 }
+    );
   }
 
   if (!process.env.SERPER_API_KEY || !process.env.OPENAI_API_KEY) {
@@ -31,7 +39,7 @@ export async function POST(request: NextRequest) {
   // Windows are rolling (last N ms) to avoid timezone-dependent reset bugs.
   const BURST_LIMIT = 5; // per user, per minute
   const PER_USER_DAILY_LIMIT = 10; // per user, per 24h
-  const GLOBAL_DAILY_LIMIT = 100; // all users combined, per 24h
+  const GLOBAL_DAILY_LIMIT = 20; // all users combined, per 24h
   const now = Date.now();
   const minuteStart = new Date(now - 60_000).toISOString();
   const dayStart = new Date(now - 86_400_000).toISOString();
@@ -74,20 +82,21 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let body: AnalyzeRequest;
+  let raw: unknown;
   try {
-    body = (await request.json()) as AnalyzeRequest;
+    raw = await request.json();
   } catch {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
   }
-  const keyword = body.keyword?.trim();
 
-  if (!keyword || keyword.length > 200) {
+  const parsed = AnalyzeRequestSchema.safeParse(raw);
+  if (!parsed.success) {
     return NextResponse.json(
-      { error: keyword ? "Keyword too long (max 200 characters)" : "Keyword is required" },
+      { error: parsed.error.issues[0]?.message ?? "Invalid input" },
       { status: 400 }
     );
   }
+  const keyword = parsed.data.keyword;
 
   const { data: search, error: searchError } = await supabase
     .from("searches")

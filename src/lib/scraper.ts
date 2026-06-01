@@ -76,6 +76,7 @@ export async function scrapePage(url: string): Promise<string | null> {
         "Accept-Language": "zh-TW,zh;q=0.9,en-US;q=0.8,en;q=0.7",
       },
       maxRedirects: 3,
+      maxContentLength: 1_000_000,
       responseType: "text",
       // Reject redirects that point at private hosts (SSRF via redirect).
       beforeRedirect: (options) => {

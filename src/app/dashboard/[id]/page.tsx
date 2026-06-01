@@ -7,7 +7,6 @@ import { SerpTable } from "@/components/serp-table";
 import { EntityBarChart } from "@/components/entity-bar-chart";
 import { EntityPieChart } from "@/components/entity-pie-chart";
 import { ClusterTreemap } from "@/components/cluster-treemap";
-import { createClient } from "@/lib/supabase/client";
 import type { Search, Entity } from "@/types";
 import { ArrowLeft, FileSpreadsheet, Trash2 } from "lucide-react";
 
@@ -33,18 +32,12 @@ export default function AnalysisResultPage() {
     if (!search) return;
     setExporting(true);
 
-    const supabase = createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
     try {
       const res = await fetch("/api/export/gsheet", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           search_id: search.id,
-          email: user?.email ?? "",
         }),
       });
 

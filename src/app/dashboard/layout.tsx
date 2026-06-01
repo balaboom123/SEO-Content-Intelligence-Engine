@@ -34,6 +34,8 @@ export default function DashboardLayout({
 
   if (!user) return null;
 
+  const emailVerified = !!user.email_confirmed_at;
+
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="bg-white border-b">
@@ -52,6 +54,11 @@ export default function DashboardLayout({
           </div>
         </div>
       </header>
+      {!emailVerified && (
+        <div className="bg-yellow-50 border-b border-yellow-200 px-4 py-3 text-center text-sm text-yellow-800">
+          請先驗證您的 Email 才能使用分析功能。請查看收件匣中的驗證信件。
+        </div>
+      )}
       <main className="container mx-auto px-4 py-8">{children}</main>
     </div>
   );

@@ -100,7 +100,6 @@ export interface AnalyzeResponse {
 
 export interface ExportGSheetRequest {
   search_id: string;
-  email: string;
 }
 
 export interface ExportGSheetResponse {
