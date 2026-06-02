@@ -2,16 +2,21 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
-import { SerpTable } from "@/components/serp-table";
-import { EntityBarChart } from "@/components/entity-bar-chart";
-import { EntityPieChart } from "@/components/entity-pie-chart";
-import { ClusterTreemap } from "@/components/cluster-treemap";
-import type { Search, Entity } from "@/types";
 import { ArrowLeft, FileSpreadsheet, Trash2 } from "lucide-react";
 
+import { ClusterTreemap } from "@/components/cluster-treemap";
+import { EntityBarChart } from "@/components/entity-bar-chart";
+import { EntityPieChart } from "@/components/entity-pie-chart";
+import { SerpTable } from "@/components/serp-table";
+import { Button } from "@/components/ui/button";
+import { getCopy } from "@/i18n/copy";
+import { normalizeLocale } from "@/i18n/locale";
+import type { Entity, Search } from "@/types";
+
 export default function AnalysisResultPage() {
-  const params = useParams();
+  const params = useParams<{ locale: string; id: string }>();
+  const locale = normalizeLocale(params.locale);
+  const copy = getCopy(locale);
   const router = useRouter();
   const [search, setSearch] = useState<Search | null>(null);
   const [loading, setLoading] = useState(true);
@@ -52,23 +57,23 @@ export default function AnalysisResultPage() {
   }
 
   async function handleDelete() {
-    if (!search || !confirm("確定要刪除此分析結果嗎？")) return;
+    if (!search || !confirm(copy.dashboard.deleteConfirm)) return;
 
     await fetch(`/api/searches/${search.id}`, { method: "DELETE" });
-    router.push("/dashboard");
+    router.push(`/${locale}/dashboard`);
     router.refresh();
   }
 
   if (loading) {
-    return <p className="text-muted-foreground">載入中...</p>;
+    return <p className="text-muted-foreground">{copy.common.loading}</p>;
   }
 
   if (!search) {
-    return <p className="text-red-600">找不到此分析結果</p>;
+    return <p className="text-red-600">{copy.dashboard.resultMissing}</p>;
   }
 
   const serpResults = search.serp_results ?? [];
-  const allEntities: Entity[] = serpResults.flatMap((r) => r.entities ?? []);
+  const allEntities: Entity[] = serpResults.flatMap((result) => result.entities ?? []);
   const clusters = search.entity_clusters ?? [];
 
   return (
@@ -78,23 +83,19 @@ export default function AnalysisResultPage() {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => router.push("/dashboard")}
+            onClick={() => router.push(`/${locale}/dashboard`)}
           >
-            <ArrowLeft className="h-4 w-4 mr-1" />
-            返回
+            <ArrowLeft className="mr-1 h-4 w-4" />
+            {copy.common.back}
           </Button>
           <h2 className="text-2xl font-bold">
-            「{search.keyword}」分析結果
+            {copy.dashboard.resultTitle.replace("{keyword}", search.keyword)}
           </h2>
         </div>
         <div className="flex gap-2">
-          <Button
-            variant="outline"
-            onClick={handleExport}
-            disabled={exporting}
-          >
-            <FileSpreadsheet className="h-4 w-4 mr-2" />
-            {exporting ? "匯出中..." : "匯出 Google Sheets"}
+          <Button variant="outline" onClick={handleExport} disabled={exporting}>
+            <FileSpreadsheet className="mr-2 h-4 w-4" />
+            {exporting ? copy.dashboard.exporting : copy.dashboard.export}
           </Button>
           <Button variant="ghost" size="sm" onClick={handleDelete}>
             <Trash2 className="h-4 w-4 text-red-500" />
@@ -103,31 +104,31 @@ export default function AnalysisResultPage() {
       </div>
 
       {exportUrl && (
-        <div className="p-4 bg-green-50 rounded-lg border border-green-200">
+        <div className="rounded-lg border border-green-200 bg-green-50 p-4">
           <a
             href={exportUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="text-green-700 hover:underline"
           >
-            Google Sheets 已建立 — 點此開啟
+            {copy.dashboard.exportReady}
           </a>
         </div>
       )}
 
       <section>
-        <h3 className="text-xl font-semibold mb-4">SERP 前 10 名結果</h3>
-        <SerpTable serpResults={serpResults} />
+        <h3 className="mb-4 text-xl font-semibold">{copy.dashboard.serpSection}</h3>
+        <SerpTable serpResults={serpResults} locale={locale} />
       </section>
 
-      <div className="grid md:grid-cols-2 gap-6">
-        <EntityBarChart serpResults={serpResults} />
-        <EntityPieChart entities={allEntities} />
+      <div className="grid gap-6 md:grid-cols-2">
+        <EntityBarChart serpResults={serpResults} locale={locale} />
+        <EntityPieChart entities={allEntities} locale={locale} />
       </div>
 
       {clusters.length > 0 && (
         <section>
-          <ClusterTreemap clusters={clusters} />
+          <ClusterTreemap clusters={clusters} locale={locale} />
         </section>
       )}
     </div>

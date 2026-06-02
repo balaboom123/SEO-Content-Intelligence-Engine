@@ -1,32 +1,40 @@
 "use client";
 
 import {
-  BarChart,
   Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
   XAxis,
   YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
 } from "recharts";
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getCopy } from "@/i18n/copy";
+import { defaultLocale, type Locale } from "@/i18n/locale";
 import type { SerpResult } from "@/types";
 
 interface Props {
   serpResults: SerpResult[];
+  locale?: Locale;
 }
 
-export function EntityBarChart({ serpResults }: Props) {
-  const data = serpResults.map((r) => ({
-    name: `#${r.rank}`,
-    entities: r.entity_count,
-    title: r.title?.slice(0, 30) ?? "",
+export function EntityBarChart({
+  serpResults,
+  locale = defaultLocale,
+}: Props) {
+  const copy = getCopy(locale);
+  const data = serpResults.map((result) => ({
+    name: `#${result.rank}`,
+    entities: result.entity_count,
+    title: result.title?.slice(0, 30) ?? "",
   }));
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>各文章 Entity 數量</CardTitle>
+        <CardTitle>{copy.dashboard.charts.byResultTitle}</CardTitle>
       </CardHeader>
       <CardContent>
         <ResponsiveContainer width="100%" height={300}>
@@ -35,9 +43,12 @@ export function EntityBarChart({ serpResults }: Props) {
             <XAxis type="number" />
             <YAxis type="category" dataKey="name" width={40} />
             <Tooltip
-              formatter={(value) => [`${value} 個 Entity`, "數量"]}
+              formatter={(value) => [
+                `${value} ${copy.dashboard.charts.byResultTooltip}`,
+                copy.dashboard.serpTable.entityCount,
+              ]}
               labelFormatter={(label) => {
-                const item = data.find((d) => d.name === String(label));
+                const item = data.find((entry) => entry.name === String(label));
                 return item?.title ?? String(label);
               }}
             />

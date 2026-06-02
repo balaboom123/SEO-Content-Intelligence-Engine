@@ -1,29 +1,50 @@
 "use client";
 
-import { Treemap, ResponsiveContainer } from "recharts";
+import { ResponsiveContainer, Treemap } from "recharts";
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import type { EntityCluster } from "@/types";
+import { getCopy } from "@/i18n/copy";
+import { defaultLocale, type Locale } from "@/i18n/locale";
+import type { ClusterEntity, EntityCluster } from "@/types";
 
 const COLORS = [
-  "#3b82f6", "#10b981", "#f59e0b",
-  "#ef4444", "#8b5cf6", "#ec4899",
+  "#3b82f6",
+  "#10b981",
+  "#f59e0b",
+  "#ef4444",
+  "#8b5cf6",
+  "#ec4899",
 ];
 
 interface Props {
   clusters: EntityCluster[];
+  locale?: Locale;
 }
 
-export function ClusterTreemap({ clusters }: Props) {
-  const data = clusters.map((c, i) => ({
-    name: c.cluster_name,
-    size: Array.isArray(c.entities) ? c.entities.length : 1,
-    fill: COLORS[i % COLORS.length],
+interface TreemapContentProps {
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  name?: string;
+  fill?: string;
+}
+
+export function ClusterTreemap({
+  clusters,
+  locale = defaultLocale,
+}: Props) {
+  const copy = getCopy(locale);
+  const data = clusters.map((cluster, index) => ({
+    name: cluster.cluster_name,
+    size: Array.isArray(cluster.entities) ? cluster.entities.length : 1,
+    fill: COLORS[index % COLORS.length],
   }));
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>主題分群</CardTitle>
+        <CardTitle>{copy.dashboard.charts.clustersTitle}</CardTitle>
       </CardHeader>
       <CardContent>
         <ResponsiveContainer width="100%" height={300}>
@@ -32,7 +53,7 @@ export function ClusterTreemap({ clusters }: Props) {
             dataKey="size"
             aspectRatio={4 / 3}
             stroke="#fff"
-            content={({ x, y, width, height, name, fill }: any) => (
+            content={({ x, y, width, height, name, fill }: TreemapContentProps) => (
               <g>
                 <rect
                   x={x}
@@ -44,10 +65,10 @@ export function ClusterTreemap({ clusters }: Props) {
                   strokeWidth={2}
                   rx={4}
                 />
-                {width > 60 && height > 30 && (
+                {(width ?? 0) > 60 && (height ?? 0) > 30 && (
                   <text
-                    x={x + width / 2}
-                    y={y + height / 2}
+                    x={(x ?? 0) + (width ?? 0) / 2}
+                    y={(y ?? 0) + (height ?? 0) / 2}
                     textAnchor="middle"
                     dominantBaseline="central"
                     fill="#fff"
@@ -62,22 +83,22 @@ export function ClusterTreemap({ clusters }: Props) {
           />
         </ResponsiveContainer>
         <div className="mt-4 space-y-3">
-          {clusters.map((c, i) => (
-            <div key={c.id} className="flex items-start gap-3">
+          {clusters.map((cluster, index) => (
+            <div key={cluster.id} className="flex items-start gap-3">
               <div
-                className="w-4 h-4 rounded mt-0.5 shrink-0"
-                style={{ backgroundColor: COLORS[i % COLORS.length] }}
+                className="mt-0.5 h-4 w-4 shrink-0 rounded"
+                style={{ backgroundColor: COLORS[index % COLORS.length] }}
               />
               <div>
-                <p className="font-medium">{c.cluster_name}</p>
+                <p className="font-medium">{cluster.cluster_name}</p>
                 <p className="text-sm text-muted-foreground">
-                  {c.description}
+                  {cluster.description}
                 </p>
-                <p className="text-xs text-muted-foreground mt-1">
-                  {Array.isArray(c.entities)
-                    ? c.entities
-                        .map((e: any) => e.name ?? e)
-                        .join("、")
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {Array.isArray(cluster.entities)
+                    ? cluster.entities
+                        .map((entity: ClusterEntity) => entity.name)
+                        .join(", ")
                     : ""}
                 </p>
               </div>

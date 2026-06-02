@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -11,19 +12,16 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { getCopy } from "@/i18n/copy";
+import { defaultLocale, type Locale } from "@/i18n/locale";
 import type { Search } from "@/types";
 
-const statusMap: Record<
-  string,
-  { label: string; variant: "default" | "secondary" | "destructive" | "outline" }
-> = {
-  pending: { label: "等待中", variant: "secondary" },
-  processing: { label: "分析中", variant: "outline" },
-  completed: { label: "完成", variant: "default" },
-  failed: { label: "失敗", variant: "destructive" },
-};
+interface Props {
+  locale?: Locale;
+}
 
-export function SearchHistory() {
+export function SearchHistory({ locale = defaultLocale }: Props) {
+  const copy = getCopy(locale);
   const [searches, setSearches] = useState<Search[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -38,49 +36,53 @@ export function SearchHistory() {
   }, []);
 
   if (loading) {
-    return <p className="text-muted-foreground">載入中...</p>;
+    return <p className="text-muted-foreground">{copy.dashboard.historyLoading}</p>;
   }
 
   if (searches.length === 0) {
-    return (
-      <p className="text-muted-foreground">
-        尚無搜尋紀錄。輸入關鍵字開始您的第一次分析！
-      </p>
-    );
+    return <p className="text-muted-foreground">{copy.dashboard.historyEmpty}</p>;
   }
 
   return (
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>關鍵字</TableHead>
-          <TableHead>狀態</TableHead>
-          <TableHead>建立時間</TableHead>
+          <TableHead>{copy.dashboard.table.keyword}</TableHead>
+          <TableHead>{copy.dashboard.table.status}</TableHead>
+          <TableHead>{copy.dashboard.table.createdAt}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
-        {searches.map((s) => {
-          const status = statusMap[s.status] ?? statusMap.pending;
-          return (
-            <TableRow key={s.id}>
-              <TableCell>
-                <Link
-                  href={`/dashboard/${s.id}`}
-                  className="text-blue-600 hover:underline font-medium"
-                >
-                  {s.keyword}
-                </Link>
-              </TableCell>
-              <TableCell>
-                <Badge variant={status.variant}>{status.label}</Badge>
-              </TableCell>
-              <TableCell className="text-muted-foreground">
-                {new Date(s.created_at).toLocaleString("zh-TW")}
-              </TableCell>
-            </TableRow>
-          );
-        })}
+        {searches.map((search) => (
+          <TableRow key={search.id}>
+            <TableCell>
+              <Link
+                href={`/${locale}/dashboard/${search.id}`}
+                className="font-medium text-blue-600 hover:underline"
+              >
+                {search.keyword}
+              </Link>
+            </TableCell>
+            <TableCell>
+              <Badge variant={statusVariantMap[search.status] ?? "secondary"}>
+                {copy.dashboard.status[search.status]}
+              </Badge>
+            </TableCell>
+            <TableCell className="text-muted-foreground">
+              {new Date(search.created_at).toLocaleString(
+                locale === "zh" ? "zh-TW" : "en-US"
+              )}
+            </TableCell>
+          </TableRow>
+        ))}
       </TableBody>
     </Table>
   );
 }
+
+const statusVariantMap = {
+  pending: "secondary",
+  processing: "outline",
+  completed: "default",
+  failed: "destructive",
+} as const;

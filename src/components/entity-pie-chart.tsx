@@ -1,53 +1,60 @@
 "use client";
 
 import {
-  PieChart,
-  Pie,
   Cell,
-  Tooltip,
-  ResponsiveContainer,
   Legend,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
 } from "recharts";
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getCopy } from "@/i18n/copy";
+import { defaultLocale, type Locale } from "@/i18n/locale";
 import type { Entity } from "@/types";
 
 const COLORS = [
-  "#3b82f6", "#10b981", "#f59e0b", "#ef4444",
-  "#8b5cf6", "#ec4899", "#06b6d4",
+  "#3b82f6",
+  "#10b981",
+  "#f59e0b",
+  "#ef4444",
+  "#8b5cf6",
+  "#ec4899",
+  "#06b6d4",
 ];
-
-const TYPE_LABELS: Record<string, string> = {
-  telecom_brand: "電信品牌",
-  price: "價格",
-  plan_feature: "方案特色",
-  contract_term: "合約條件",
-  speed: "網路速度",
-  data_limit: "流量限制",
-  promotion: "促銷活動",
-};
 
 interface Props {
   entities: Entity[];
+  locale?: Locale;
 }
 
-export function EntityPieChart({ entities }: Props) {
+export function EntityPieChart({
+  entities,
+  locale = defaultLocale,
+}: Props) {
+  const copy = getCopy(locale);
   const typeCounts = new Map<string, number>();
-  for (const e of entities) {
+
+  for (const entity of entities) {
     typeCounts.set(
-      e.entity_type,
-      (typeCounts.get(e.entity_type) ?? 0) + e.count
+      entity.entity_type,
+      (typeCounts.get(entity.entity_type) ?? 0) + entity.count
     );
   }
 
   const data = Array.from(typeCounts.entries()).map(([type, count]) => ({
-    name: TYPE_LABELS[type] ?? type,
+    name:
+      copy.dashboard.entityTypes[
+        type as keyof typeof copy.dashboard.entityTypes
+      ] ?? type,
     value: count,
   }));
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Entity 類型分布</CardTitle>
+        <CardTitle>{copy.dashboard.charts.byTypeTitle}</CardTitle>
       </CardHeader>
       <CardContent>
         <ResponsiveContainer width="100%" height={300}>
@@ -63,8 +70,8 @@ export function EntityPieChart({ entities }: Props) {
                 `${name} ${((percent ?? 0) * 100).toFixed(0)}%`
               }
             >
-              {data.map((_, i) => (
-                <Cell key={i} fill={COLORS[i % COLORS.length]} />
+              {data.map((_, index) => (
+                <Cell key={index} fill={COLORS[index % COLORS.length]} />
               ))}
             </Pie>
             <Tooltip />

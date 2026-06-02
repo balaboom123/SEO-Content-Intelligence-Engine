@@ -1,5 +1,11 @@
 import { google } from "googleapis";
-import type { Search, SerpResult, Entity, EntityCluster } from "@/types";
+import type {
+  ClusterEntity,
+  Entity,
+  EntityCluster,
+  Search,
+  SerpResult,
+} from "@/types";
 
 function getAuth() {
   return new google.auth.GoogleAuth({
@@ -59,7 +65,7 @@ export async function exportToGoogleSheet(
       c.cluster_name,
       c.description ?? "",
       Array.isArray(c.entities)
-        ? c.entities.map((e: any) => e.name ?? e).join(", ")
+        ? c.entities.map((e: ClusterEntity) => e.name).join(", ")
         : "",
     ]),
   ];

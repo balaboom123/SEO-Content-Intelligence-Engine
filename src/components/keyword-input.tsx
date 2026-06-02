@@ -2,12 +2,20 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Search } from "lucide-react";
 
-export function KeywordInput() {
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { getCopy } from "@/i18n/copy";
+import { defaultLocale, type Locale } from "@/i18n/locale";
+
+interface Props {
+  locale?: Locale;
+}
+
+export function KeywordInput({ locale = defaultLocale }: Props) {
   const router = useRouter();
+  const copy = getCopy(locale);
   const [keyword, setKeyword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -32,7 +40,7 @@ export function KeywordInput() {
         throw new Error(data.error ?? "Analysis failed");
       }
 
-      router.push(`/dashboard/${data.search.id}`);
+      router.push(`/${locale}/dashboard/${data.search.id}`);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
@@ -42,11 +50,11 @@ export function KeywordInput() {
 
   return (
     <div>
-      <form onSubmit={handleSubmit} className="flex gap-3 max-w-2xl">
+      <form onSubmit={handleSubmit} className="flex max-w-2xl gap-3">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="輸入關鍵字，例如：4G 吃到飽"
+            placeholder={copy.dashboard.keywordPlaceholder}
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
             className="pl-10"
@@ -54,10 +62,10 @@ export function KeywordInput() {
           />
         </div>
         <Button type="submit" disabled={loading || !keyword.trim()}>
-          {loading ? "分析中..." : "開始分析"}
+          {loading ? copy.dashboard.analyzing : copy.dashboard.analyze}
         </Button>
       </form>
-      {error && <p className="text-sm text-red-600 mt-2">{error}</p>}
+      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
     </div>
   );
 }

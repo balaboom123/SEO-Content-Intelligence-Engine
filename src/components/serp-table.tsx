@@ -9,31 +9,31 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { getCopy } from "@/i18n/copy";
+import { defaultLocale, type Locale } from "@/i18n/locale";
 import type { SerpResult } from "@/types";
-
-const TYPE_LABELS: Record<string, string> = {
-  telecom_brand: "電信品牌",
-  price: "價格",
-  plan_feature: "方案特色",
-  contract_term: "合約條件",
-  speed: "網路速度",
-  data_limit: "流量限制",
-  promotion: "促銷活動",
-};
 
 interface Props {
   serpResults: SerpResult[];
+  locale?: Locale;
 }
 
-export function SerpTable({ serpResults }: Props) {
+export function SerpTable({
+  serpResults,
+  locale = defaultLocale,
+}: Props) {
+  const copy = getCopy(locale);
+
   return (
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead className="w-16">排名</TableHead>
-          <TableHead>標題</TableHead>
-          <TableHead className="w-32">Entity 數量</TableHead>
-          <TableHead>主要 Entity</TableHead>
+          <TableHead className="w-16">{copy.dashboard.serpTable.rank}</TableHead>
+          <TableHead>{copy.dashboard.serpTable.result}</TableHead>
+          <TableHead className="w-32 text-center">
+            {copy.dashboard.serpTable.entityCount}
+          </TableHead>
+          <TableHead>{copy.dashboard.serpTable.topEntities}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -44,32 +44,37 @@ export function SerpTable({ serpResults }: Props) {
 
           return (
             <TableRow key={result.id}>
-              <TableCell className="font-bold text-lg">
-                #{result.rank}
-              </TableCell>
+              <TableCell className="text-lg font-bold">#{result.rank}</TableCell>
               <TableCell>
                 <a
                   href={result.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-blue-600 hover:underline font-medium"
+                  className="font-medium text-blue-600 hover:underline"
                 >
                   {result.title}
                 </a>
-                <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
+                <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
                   {result.snippet}
                 </p>
               </TableCell>
-              <TableCell className="font-semibold text-center">
+              <TableCell className="text-center font-semibold">
                 {result.entity_count}
               </TableCell>
               <TableCell>
                 <div className="flex flex-wrap gap-1">
-                  {topEntities.map((entity, i) => (
-                    <Badge key={i} variant="secondary" className="text-xs">
+                  {topEntities.map((entity) => (
+                    <Badge
+                      key={`${result.id}-${entity.name}-${entity.entity_type}`}
+                      variant="secondary"
+                      className="text-xs"
+                    >
                       {entity.name}
                       <span className="ml-1 opacity-60">
-                        ({TYPE_LABELS[entity.entity_type] ?? entity.entity_type})
+                        (
+                        {copy.dashboard.entityTypes[entity.entity_type] ??
+                          entity.entity_type}
+                        )
                       </span>
                     </Badge>
                   ))}
